@@ -100,7 +100,7 @@ export const posRoutes = new ModuleRouter({
   .get("/sales", { summary: "List store sales (layaway / ship / instore)", query: salesListQuery }, c.listSales)
   .get("/sales/:id", { summary: "Sale / receipt payload", params: idParam }, c.getSale)
   .post("/sales/:id/send-receipt", {
-    summary: "Send receipt by email (SMS/WhatsApp still queue as pending)",
+    summary: "Send receipt by email or WhatsApp (SMS still queues as pending)",
     params: idParam,
     body: sendReceiptBody,
     audit: audit("pos.receipt_queued"),

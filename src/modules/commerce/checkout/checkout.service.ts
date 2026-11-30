@@ -347,7 +347,11 @@ export const checkoutService = {
       } else {
         const p = await paymentsService.createRecord(tx, {
           purpose: "order", amount: t.due, email, customerId: customerId ?? null, orderId: order.id,
-          method: s.paymentMethod === "bank_transfer" ? "bank_transfer" : "card", returnUrl: b.returnUrl, savedMethodId: b.savedMethodId, saveCard: b.saveCard && !!customerId,
+          method:
+            s.paymentMethod === "bank_transfer" ? "bank_transfer"
+            : s.paymentMethod === "paystack" ? "paystack"
+            : "card",
+          returnUrl: b.returnUrl, savedMethodId: b.savedMethodId, saveCard: b.saveCard && !!customerId,
         });
         paymentRef = p.reference;
       }

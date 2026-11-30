@@ -65,7 +65,7 @@ async function uploads(files: UploadInput[], by: string): Promise<Attachment[]> 
 }
 
 async function threadFor(where: Prisma.ConciergeRequestWhereInput) {
-  const r = await prisma.conciergeRequest.findFirst({ where, select: { id: true, number: true, itemName: true, brand: true, status: true, priority: true, customerId: true, contactName: true, contactEmail: true, assigneeId: true } });
+  const r = await prisma.conciergeRequest.findFirst({ where, select: { id: true, number: true, itemName: true, brand: true, status: true, priority: true, customerId: true, contactName: true, contactEmail: true, contactPhone: true, assigneeId: true } });
   if (!r) throw ApiError.notFound("Request");
   const thread = await prisma.chatThread.upsert({ where: { requestId: r.id }, create: { requestId: r.id }, update: {} });
   return { r, thread };
@@ -168,13 +168,16 @@ export const chatService = {
       await tx.chatMessage.updateMany({ where: { threadId: thread.id, sender: "customer", readAt: null }, data: { readAt: msg.createdAt } });
       return msg;
     });
-    // app users get a push; guests (no account) get the message by e-mail
+    // App users get a push; guests get e-mail. WhatsApp when the agent chose that channel (or phone is on file).
     const vars = { requestNumber: r.number, itemName: r.itemName, agent: admin.name, text: b.text || "Sent you a file.", requestUrl: `${env.WEB_URL}/track-request?id=${r.number}` };
-    // push follows the customer's preferences (push + topic concierge)
-    const notify = r.customerId
-      ? preferred.push(r.customerId, "concierge", "concierge.message", vars, { requestId: r.id })
-      : messaging.email(r.contactEmail, "concierge.message", vars);
-    void notify.catch((err) => logger.error({ err }, "concierge message notification failed"));
+    const phone = r.contactPhone || undefined;
+    const tasks: Promise<unknown>[] = [];
+    if (r.customerId) tasks.push(preferred.push(r.customerId, "concierge", "concierge.message", vars, { requestId: r.id }));
+    else tasks.push(messaging.email(r.contactEmail, "concierge.message", vars));
+    if (b.channel === "whatsapp" || (!r.customerId && phone)) {
+      if (phone) tasks.push(messaging.whatsapp(phone, "concierge.message", vars));
+    }
+    void Promise.all(tasks).catch((err) => logger.error({ err }, "concierge message notification failed"));
     const out = (await toMessages([m]))[0];
     broadcast(r, out);
     return out;

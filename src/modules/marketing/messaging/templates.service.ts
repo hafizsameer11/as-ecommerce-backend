@@ -193,9 +193,15 @@ export const templatesService = {
       await mail.send({ to, subject, text: r.body, html: await messaging.emailHtml(subject, r.body, r.ctaLabel || undefined, r.link || undefined, { preheader: r.preheader || undefined }) });
       return { sent: true, channel: t.channel, to, subject };
     }
-    if (t.channel === "sms" || t.channel === "whatsapp") {
+    if (t.channel === "sms") {
       if (!b.to || !/^\+?[0-9 ()-]{7,20}$/.test(b.to)) throw ApiError.badRequest("VALIDATION_FAILED", "Enter the phone number to send the test to.");
-      await sms.send({ to: b.to, body: r.body, channel: t.channel });
+      await sms.send({ to: b.to, body: r.body });
+      return { sent: true, channel: t.channel, to: b.to, body: r.body };
+    }
+    if (t.channel === "whatsapp") {
+      if (!b.to || !/^\+?[0-9 ()-]{7,20}$/.test(b.to)) throw ApiError.badRequest("VALIDATION_FAILED", "Enter the phone number to send the test to.");
+      const { whatsapp } = await import("@/providers/whatsapp/whatsapp");
+      await whatsapp.send({ to: b.to, body: r.body, templateCode: t.code, vars });
       return { sent: true, channel: t.channel, to: b.to, body: r.body };
     }
     const token = b.token ?? `test-device:${admin.email}`;

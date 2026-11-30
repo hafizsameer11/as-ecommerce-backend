@@ -56,6 +56,7 @@ export function registerOrderListeners() {
     const c = await context(orderId);
     if (!c) return;
     if (c.email) await messaging.email(c.email, "order.confirmed", c.vars);
+    if (c.phone) await messaging.whatsapp(c.phone, "order.confirmed", c.vars);
     await preferred.push(c.customerId, "orders", "order.confirmed", c.vars, pushData(orderId, c.order.number));
   });
 
@@ -90,6 +91,7 @@ export function registerOrderListeners() {
     if (!c) return;
     const vars = { ...c.vars, location: b.location.name, address: b.location.address, hours: b.location.hours, bookingNumber: b.number };
     await preferred.sms(c.customerId, c.phone, "orders", "pickup.ready", vars);
+    if (c.phone) await messaging.whatsapp(c.phone, "pickup.ready", vars);
     await preferred.push(c.customerId, "orders", "pickup.ready", vars, pushData(c.order.id, c.order.number));
     if (c.email) await messaging.email(c.email, "pickup.ready", vars);
   });

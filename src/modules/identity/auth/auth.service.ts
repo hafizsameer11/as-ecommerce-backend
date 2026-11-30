@@ -130,8 +130,15 @@ export const authService = {
     await prisma.otpCode.create({
       data: { customerId: owner?.id ?? customerId, target: isEmail ? target.toLowerCase() : target, purpose, codeHash: sha256(code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
     });
-    if (isEmail) await messaging.email(target, "auth.otp", { code });
-    else await messaging.sms(target, "auth.otp", { code });
+    if (isEmail) {
+      await messaging.email(target, "auth.otp", { code });
+    } else {
+      // Phone OTP: WhatsApp (WATI) + SMS so verification still works if one channel is down
+      await Promise.all([
+        messaging.whatsapp(target, "auth.otp", { code }),
+        messaging.sms(target, "auth.otp", { code }),
+      ]);
+    }
     return { sent: true };
   },
 

@@ -85,8 +85,8 @@ function varsFor(template: string, payload: Record<string, unknown>): Vars {
 }
 
 /**
- * Queues till outbound messages. **Email is sent now** via SMTP/`mail`.
- * SMS / WhatsApp / push stay `pending` until those providers are wired.
+ * Queues till outbound messages.
+ * Email → SMTP/`mail` immediately. WhatsApp → WATI (or mock). SMS/push stay pending until those providers are live.
  */
 export const posOutboundService = {
   async enqueue(input: EnqueueInput) {
@@ -111,8 +111,41 @@ export const posOutboundService = {
       const sent = await this.dispatchEmail(row.id);
       return { id: row.id, status: sent.status };
     }
+    if (input.channel === "whatsapp") {
+      const sent = await this.dispatchWhatsApp(row.id);
+      return { id: row.id, status: sent.status };
+    }
 
     return { id: row.id, status: "pending" as const };
+  },
+
+  /** Send one pending WhatsApp row via WATI. */
+  async dispatchWhatsApp(id: string) {
+    const row = await prisma.posOutboundMessage.findUnique({ where: { id } });
+    if (!row) throw ApiError.notFound("Outbound message");
+    if (row.channel !== "whatsapp") {
+      return { id: row.id, status: row.status as "pending" | "sent" | "failed", reason: "Not a WhatsApp channel" };
+    }
+    if (row.status === "sent") return { id: row.id, status: "sent" as const };
+
+    const payload = (row.payload ?? {}) as Record<string, unknown>;
+    try {
+      const ok = await messaging.whatsapp(row.to, row.template, varsFor(row.template, payload));
+      if (!ok) throw new Error(`WhatsApp send failed for ${row.template} (check WATI credentials / templates)`);
+      await prisma.posOutboundMessage.update({
+        where: { id: row.id },
+        data: { status: "sent", sentAt: new Date(), error: null },
+      });
+      return { id: row.id, status: "sent" as const };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "WhatsApp send failed";
+      logger.error({ err, id: row.id, template: row.template }, "pos outbound whatsapp failed");
+      await prisma.posOutboundMessage.update({
+        where: { id: row.id },
+        data: { status: "failed", error: message },
+      });
+      return { id: row.id, status: "failed" as const, reason: message };
+    }
   },
 
   /** Send one pending email row (or re-try). */
@@ -168,6 +201,18 @@ export const posOutboundService = {
     return { processed: results.length, results };
   },
 
+  /** Flush pending WhatsApp rows (e.g. after WATI credentials were added). */
+  async flushPendingWhatsApp(limit = 50) {
+    const rows = await prisma.posOutboundMessage.findMany({
+      where: { status: "pending", channel: "whatsapp" },
+      orderBy: { createdAt: "asc" },
+      take: limit,
+    });
+    const results = [];
+    for (const r of rows) results.push(await this.dispatchWhatsApp(r.id));
+    return { processed: results.length, results };
+  },
+
   async sendReceipt(orderRef: string, body: SendReceiptBody, staffId: string) {
     const o = await prisma.order.findFirst({
       where: { OR: [{ id: orderRef }, { number: orderRef }], channel: { in: ["store", "web", "mobile", "pwa"] } },
@@ -183,10 +228,10 @@ export const posOutboundService = {
     const email = body.to?.trim() || contact.email || o.customer?.email || o.guestEmail || "";
     const phone = body.to?.trim() || contact.phone || o.customer?.phone || "";
 
-    // Prefer email for now when the till asks for SMS/WhatsApp but we have an address
     let channel = body.channel;
     let dest = channel === "email" ? email : phone;
-    if (channel !== "email" && email && !phone) {
+    // SMS without a phone can fall back to email; WhatsApp needs a real phone (WATI).
+    if (channel === "sms" && email && !phone) {
       channel = "email";
       dest = email;
     }
@@ -194,7 +239,11 @@ export const posOutboundService = {
     if (!dest) {
       throw ApiError.badRequest(
         "VALIDATION_FAILED",
-        channel === "email" ? "No e-mail on this order." : "No phone on this order (and no e-mail to fall back to).",
+        channel === "email"
+          ? "No e-mail on this order."
+          : channel === "whatsapp"
+            ? "No phone on this order for WhatsApp."
+            : "No phone on this order (and no e-mail to fall back to).",
       );
     }
 
@@ -243,7 +292,13 @@ export const posOutboundService = {
             : queued.status === "failed"
               ? "Email failed — check SMTP settings / message row."
               : "Queued."
-          : "Queued as pending — SMS/WhatsApp/push providers are not connected yet (email works).",
+          : channel === "whatsapp"
+            ? queued.status === "sent"
+              ? "Receipt sent on WhatsApp."
+              : queued.status === "failed"
+                ? "WhatsApp failed — check WATI credentials / approved templates."
+                : "Queued."
+            : "Queued as pending — SMS/push providers are not connected yet (email + WhatsApp work).",
     };
   },
 

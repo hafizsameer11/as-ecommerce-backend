@@ -2,6 +2,7 @@ import { prisma } from "@/core/db/prisma";
 import { mail, type MailAttachment } from "@/providers/mail/mail";
 import { sms } from "@/providers/sms/sms";
 import { push } from "@/providers/push/push";
+import { whatsapp } from "@/providers/whatsapp/whatsapp";
 import { settingsService } from "@/modules/platform/settings/settings.service";
 import { DEFAULT_TEMPLATES } from "./templates.defaults";
 import { logger } from "@/core/utils/logger";
@@ -67,6 +68,19 @@ export const messaging = {
     const r = await render(code, "sms", vars);
     if (!r) return;
     await sms.send({ to, body: r.body }).catch((err) => logger.error({ err, code }, "sms failed"));
+  },
+  async whatsapp(to: string, code: string, vars: Vars) {
+    // Prefer a dedicated WhatsApp template; fall back to the SMS body so we still have copy to send.
+    const r = (await render(code, "whatsapp", vars)) ?? (await render(code, "sms", vars));
+    if (!r?.body) return false;
+    try {
+      await whatsapp.send({ to, body: r.body, templateCode: code, vars });
+      await prisma.messageTemplate.updateMany({ where: { code, channel: "whatsapp" }, data: { sentCount: { increment: 1 } } });
+      return true;
+    } catch (err) {
+      logger.error({ err, code, to }, "whatsapp failed");
+      return false;
+    }
   },
   async push(customerId: string, code: string, vars: Vars, data?: Record<string, string>) {
     const r = await render(code, "push", vars);

@@ -38,6 +38,17 @@ export const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
   SMS_PROVIDER: z.enum(["mock"]).default("mock"),
   PUSH_PROVIDER: z.enum(["mock", "expo"]).default("mock"),
+  /** WhatsApp Business via WATI (wati.io). mock = log only. */
+  WHATSAPP_PROVIDER: z.enum(["mock", "wati"]).default("mock"),
+  /** e.g. https://live-mt-server.wati.io/123456 — from the WATI dashboard */
+  WATI_API_ENDPOINT: z.string().url().optional(),
+  WATI_API_TOKEN: z.string().min(8).optional(),
+  /** JSON map of our MessageTemplate codes → WATI/Meta template names */
+  WATI_TEMPLATE_MAP: z.string().optional(),
+  /** Fallback Meta-approved template when a code has no map entry (session-less sends) */
+  WATI_DEFAULT_TEMPLATE: z.string().optional(),
+  /** Parameter name on the default template that receives the rendered body text */
+  WATI_DEFAULT_TEMPLATE_PARAM: z.string().default("body"),
   LOG_LEVEL: z.string().default("info"),
   /** When true on boot, upsert seed admin password from SEED_ADMIN_* (off by default — never overwrite prod passwords) */
   SEED_ADMIN_RESET: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
@@ -50,6 +61,12 @@ export const envSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["PAYSTACK_SECRET_KEY"], message: "required when PAYMENT_PROVIDER=paystack" });
   if (e.PAYMENT_PROVIDER === "mock" && e.NODE_ENV === "production" && !e.ALLOW_MOCK_PAYMENTS)
     ctx.addIssue({ code: "custom", path: ["PAYMENT_PROVIDER"], message: "the mock gateway takes no real money: set PAYMENT_PROVIDER=paystack (or ALLOW_MOCK_PAYMENTS=true for a demo)" });
+  if (e.WHATSAPP_PROVIDER === "wati") {
+    if (!e.WATI_API_ENDPOINT)
+      ctx.addIssue({ code: "custom", path: ["WATI_API_ENDPOINT"], message: "required when WHATSAPP_PROVIDER=wati" });
+    if (!e.WATI_API_TOKEN)
+      ctx.addIssue({ code: "custom", path: ["WATI_API_TOKEN"], message: "required when WHATSAPP_PROVIDER=wati" });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);

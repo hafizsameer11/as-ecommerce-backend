@@ -126,7 +126,7 @@ export const paymentsService = {
    */
   async begin(reference: string) {
     const p = await prisma.payment.findUniqueOrThrow({ where: { reference } });
-    const data = (p.providerData ?? {}) as { savedMethodId?: string | null };
+    const data = (p.providerData ?? {}) as { savedMethodId?: string | null; returnUrl?: string | null };
     if (data.savedMethodId) {
       const saved = await prisma.savedPaymentMethod.findUniqueOrThrow({ where: { id: data.savedMethodId } });
       await paymentProvider.chargeSaved({ reference, amount: p.amount, email: p.email, method: "saved_card", savedToken: saved.providerToken, metadata: { purpose: p.purpose } })
@@ -134,8 +134,18 @@ export const paymentsService = {
       const st = await this.settle(reference);
       return { reference, amount: p.amount, status: st.status, authorizationUrl: null, accessCode: null, provider: paymentProvider.name, publicKey: paymentProvider.publicKey ?? null };
     }
+    const method: PaymentMethodKind =
+      p.method === "bank_transfer" ? "bank_transfer" : p.method === "paystack" ? "paystack" : "card";
     const intent = await paymentProvider
-      .createIntent({ reference, amount: p.amount, email: p.email, method: p.method === "bank_transfer" ? "bank_transfer" : "card", metadata: { purpose: p.purpose } })
+      .createIntent({
+        reference,
+        amount: p.amount,
+        email: p.email,
+        method,
+        metadata: { purpose: p.purpose },
+        // Per-checkout return (website confirmation / mobile deep link); falls back to PAYSTACK_CALLBACK_URL
+        callbackUrl: data.returnUrl ?? undefined,
+      })
       .catch((err) => providerError(err, "open the checkout"));
     // publicKey + accessCode let the apps open the gateway's own SDK / inline popup instead of the web page
     return { reference, amount: p.amount, status: p.status, authorizationUrl: intent.authorizationUrl, accessCode: intent.accessCode, provider: paymentProvider.name, publicKey: paymentProvider.publicKey ?? null };
