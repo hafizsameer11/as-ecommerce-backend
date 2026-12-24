@@ -8,15 +8,28 @@ import { authenticator } from "../setup/totp";
 beforeEach(resetDb);
 
 describe("customer auth", () => {
-  it("registers, returns tokens + profile, creates wallet and referral code", async () => {
-    const { customer, token } = await registerCustomer({ name: "Amaka Obi" });
-    expect(customer.firstName).toBe("Amaka");
-    expect(customer.lastName).toBe("Obi");
-    expect(customer.tier).toBe("Standard");
-    expect(customer.referralCode).toMatch(/^AMAKA-ASL\d{2}$/);
-    const me = await api().get("/api/v1/store/me").set(bearer(token));
+  it("registers without a session, then issues tokens after email OTP", async () => {
+    const email = `amaka-${Date.now()}@test.dev`;
+    const password = "Password123!";
+    const reg = await api().post("/api/v1/store/auth/register").send({ name: "Amaka Obi", email, password });
+    expect(reg.status).toBe(201);
+    expect(reg.body.data.verificationRequired).toBe(true);
+    expect(reg.body.data.accessToken).toBeUndefined();
+    expect(reg.body.data.customer.firstName).toBe("Amaka");
+    expect(reg.body.data.customer.lastName).toBe("Obi");
+    expect(reg.body.data.customer.tier).toBe("Standard");
+    expect(reg.body.data.customer.referralCode).toMatch(/^AMAKA-ASL\d{2}$/);
+    expect(reg.body.data.customer.emailVerified).toBe(false);
+    expect((await api().post("/api/v1/store/auth/login").send({ email, password })).body.data.verificationRequired).toBe(true);
+
+    const code = /code is (\d{6})/.exec(mail.outbox!.filter((m) => m.to === email).at(-1)!.text!)![1];
+    const verified = await api().post("/api/v1/store/auth/otp/verify").send({ target: email, purpose: "verify_email", code });
+    expect(verified.status).toBe(200);
+    expect(verified.body.data.accessToken).toBeTruthy();
+    const me = await api().get("/api/v1/store/me").set(bearer(verified.body.data.accessToken));
     expect(me.status).toBe(200);
-    expect(await prisma.wallet.count({ where: { customerId: customer.id } })).toBe(1);
+    expect(me.body.data.emailVerified).toBe(true);
+    expect(await prisma.wallet.count({ where: { customerId: reg.body.data.customer.id } })).toBe(1);
   });
 
   it("rejects duplicate email with EMAIL_TAKEN", async () => {
@@ -56,9 +69,13 @@ describe("customer auth", () => {
 
   it("forgot + reset password signs out all sessions", async () => {
     const { email, token } = await registerCustomer();
-    await api().post("/api/v1/store/auth/password/forgot").send({ email }).expect(200);
+    const forgot = await api().post("/api/v1/store/auth/password/forgot").send({ email }).expect(200);
+    expect(forgot.body.data.resetMethod).toBe("otp");
     const msg = mail.outbox!.filter((m) => m.to === email).at(-1)!;
-    const resetToken = /token=([\w-]+)/.exec(msg.text!)![1];
+    const code = /code is (\d{6})/.exec(msg.text!)![1];
+    const verified = await api().post("/api/v1/store/auth/otp/verify").send({ target: email, purpose: "reset_password", code }).expect(200);
+    const resetToken = verified.body.data.resetToken as string;
+    expect(resetToken).toBeTruthy();
     await api().post("/api/v1/store/auth/password/reset").send({ token: resetToken, password: "NewPassword456!" }).expect(200);
     expect((await api().get("/api/v1/store/me").set(bearer(token))).status).toBe(401);
     expect((await api().post("/api/v1/store/auth/login").send({ email, password: "NewPassword456!" })).status).toBe(200);

@@ -80,7 +80,12 @@ export const authService = {
 
     events.emit("customer.registered", { customerId: customer.id, referralCode: referredById ? input.referralCode : undefined });
     void messaging.email(customer.email, "auth.welcome", { firstName });
-    return sessionResponse(customer.id, meta);
+    await this.requestOtp(customer.email, "verify_email", customer.id);
+    return {
+      verificationRequired: true as const,
+      email: customer.email,
+      customer: toCustomerDto(await loadCustomer(customer.id)),
+    };
   },
 
   async login(email: string, password: string, meta: SessionMeta) {
@@ -89,6 +94,10 @@ export const authService = {
     if (!c || c.deletedAt || !c.passwordHash || !(await verifyPassword(c.passwordHash, password)))
       throw new ApiError(401, "INVALID_CREDENTIALS", "Incorrect email or password.");
     if (c.status === "blocked") throw new ApiError(403, "ACCOUNT_BLOCKED", "This account is not available. Please contact support.");
+    if (!c.emailVerifiedAt) {
+      await this.requestOtp(c.email, "verify_email", c.id);
+      return { verificationRequired: true as const, email: c.email };
+    }
     if (c.twoFactor?.enabledAt) {
       const challenge = jwt.sign({ purpose: "2fa" }, env.JWT_ACCESS_SECRET, { subject: c.id, audience: "customer-2fa", expiresIn: "5m" });
       return { twoFactorRequired: true as const, challenge };
@@ -120,12 +129,15 @@ export const authService = {
     return sessionResponse(sub, meta);
   },
 
-  async requestOtp(target: string, purpose: "login" | "verify_email" | "verify_phone", customerId?: string) {
+  async requestOtp(target: string, purpose: "login" | "verify_email" | "verify_phone" | "reset_password", customerId?: string) {
     const isEmail = target.includes("@");
     const where = isEmail ? { email: target.toLowerCase() } : { phone: target };
-    const owner = purpose === "login" ? await prisma.customer.findFirst({ where: { ...where, deletedAt: null } }) : null;
-    // login OTP only for existing accounts, but always answer the same way
-    if (purpose === "login" && !owner) return { sent: true };
+    const owner =
+      purpose === "login" || purpose === "verify_email" || purpose === "verify_phone" || purpose === "reset_password"
+        ? await prisma.customer.findFirst({ where: { ...where, deletedAt: null } })
+        : null;
+    // login / verify / reset OTP only for existing accounts, but always answer the same way
+    if ((purpose === "login" || purpose === "verify_email" || purpose === "reset_password") && !owner && !customerId) return { sent: true };
     const code = randomDigits(6);
     await prisma.otpCode.create({
       data: { customerId: owner?.id ?? customerId, target: isEmail ? target.toLowerCase() : target, purpose, codeHash: sha256(code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
@@ -142,7 +154,7 @@ export const authService = {
     return { sent: true };
   },
 
-  async verifyOtp(target: string, purpose: "login" | "verify_email" | "verify_phone", code: string, meta: SessionMeta, customerId?: string) {
+  async verifyOtp(target: string, purpose: "login" | "verify_email" | "verify_phone" | "reset_password", code: string, meta: SessionMeta, customerId?: string) {
     const t = target.includes("@") ? target.toLowerCase() : target;
     const otp = await prisma.otpCode.findFirst({ where: { target: t, purpose, usedAt: null }, orderBy: { createdAt: "desc" } });
     if (!otp || otp.expiresAt < new Date() || otp.attempts >= 5) throw ApiError.badRequest("OTP_INVALID", "This code has expired. Request a new one.");
@@ -152,30 +164,34 @@ export const authService = {
     }
     await prisma.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
     if (purpose === "login") return sessionResponse(otp.customerId!, meta);
-    const id = customerId ?? otp.customerId;
+    if (purpose === "reset_password") {
+      const id = otp.customerId ?? customerId;
+      if (!id) throw ApiError.unauthenticated();
+      const token = randomToken();
+      await prisma.passwordResetToken.create({
+        data: { customerId: id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_TTL_MS) },
+      });
+      return { verified: true, resetToken: token };
+    }
+    const byEmail = t.includes("@")
+      ? await prisma.customer.findFirst({ where: { email: t, deletedAt: null }, select: { id: true } })
+      : null;
+    const id = customerId ?? otp.customerId ?? byEmail?.id;
     if (!id) throw ApiError.unauthenticated();
     await prisma.customer.update({
       where: { id },
       data: purpose === "verify_email" ? { emailVerifiedAt: new Date() } : { phoneVerifiedAt: new Date(), phone: t },
     });
+    if (purpose === "verify_email") return sessionResponse(id, meta);
     return { verified: true };
   },
 
   async forgotPassword(email: string) {
     const c = await prisma.customer.findUnique({ where: { email } });
     if (c && !c.deletedAt) {
-      const token = randomToken();
-      await prisma.passwordResetToken.create({ data: { customerId: c.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_TTL_MS) } });
-      const resetPath = `/reset-password?token=${token}`;
-      await messaging.email(c.email, "auth.password_reset", {
-        firstName: c.firstName,
-        // Web works in every mail client; app deep link opens the Expo app when installed.
-        resetUrl: `${env.WEB_URL}${resetPath}`,
-        appResetUrl: `${env.MOBILE_APP_SCHEME}:/${resetPath}`,
-        token,
-      });
+      await this.requestOtp(c.email, "reset_password", c.id);
     }
-    return { sent: true };
+    return { sent: true, resetMethod: "otp" as const };
   },
 
   async resetPassword(token: string, password: string) {

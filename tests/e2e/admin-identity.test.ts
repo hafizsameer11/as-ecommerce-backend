@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, bearer, createAdmin, settle } from "../setup/helpers";
+import { api, bearer, createAdmin, registerCustomer, settle } from "../setup/helpers";
 import { resetDb } from "../setup/db";
 import { mail } from "@/providers/mail/mail";
 import { prisma } from "@/core/db/prisma";
@@ -16,8 +16,8 @@ describe("admin auth + team", () => {
   });
 
   it("customer token cannot reach admin routes", async () => {
-    const reg = await api().post("/api/v1/store/auth/register").send({ name: "A B", email: "x@y.dev", password: "Password123!" });
-    const r = await api().get("/api/v1/admin/me").set(bearer(reg.body.data.accessToken));
+    const { token } = await registerCustomer({ name: "A B", email: "x@y.dev" });
+    const r = await api().get("/api/v1/admin/me").set(bearer(token));
     expect(r.status).toBe(401);
   });
 

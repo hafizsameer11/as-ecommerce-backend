@@ -32,7 +32,12 @@ const available = (v: ProductRow["variants"][number]) => v.stock.reduce((n, s) =
 export function toProductCard(p: ProductRow) {
   const sizes = [...new Set(p.variants.map((v) => v.size).filter(Boolean))] as string[];
   const sizeAvailability: Record<string, boolean> = {};
-  for (const s of sizes) sizeAvailability[s] = p.variants.filter((v) => v.size === s).some((v) => available(v) > 0);
+  const sizeStock: Record<string, number> = {};
+  for (const s of sizes) {
+    const qty = p.variants.filter((v) => v.size === s).reduce((n, v) => n + available(v), 0);
+    sizeStock[s] = qty;
+    sizeAvailability[s] = qty > 0;
+  }
   const totalAvailable = p.variants.reduce((n, v) => n + available(v), 0);
   const onSale = !!p.compareAtPrice && p.compareAtPrice > p.price;
   return {
@@ -52,6 +57,7 @@ export function toProductCard(p: ProductRow) {
     subcategoryHandle: p.subcategory?.handle ?? null,
     sizes,
     sizeAvailability,
+    sizeStock,
     colors: p.colors.map((c) => ({ name: c.name, hex: c.hex })),
     availability: AVAILABILITY_LABEL[p.availability],
     isConcierge: p.isConcierge,

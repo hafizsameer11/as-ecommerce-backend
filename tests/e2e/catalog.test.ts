@@ -53,6 +53,8 @@ describe("storefront catalogue", () => {
     expect(p.price).toBe(5_500_000);
     expect(p.sizes).toEqual(["S", "M", "L", "XL"]);
     expect(p.sizeAvailability.S).toBe(false); // sold-out size in the prototype
+    expect(p.sizeStock.S).toBe(0);
+    expect(p.sizeStock.M).toBeGreaterThan(0);
     expect(p.gallery.length).toBeGreaterThan(1);
     expect(p.features.length).toBeGreaterThan(0);
     expect((await api().get(`${S}/products/c1/related`)).body.data.length).toBe(4);

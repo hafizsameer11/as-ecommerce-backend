@@ -10,7 +10,10 @@ export async function storeWhere(q: StoreListQuery): Promise<Prisma.ProductWhere
   if (q.subcategory && !/^all[ -]/i.test(q.subcategory))
     and.push({ subcategory: { OR: [{ handle: q.subcategory }, { name: q.subcategory }] } });
   if (q.brand?.length) and.push({ brand: { OR: [{ handle: { in: q.brand } }, { name: { in: q.brand } }] } });
-  if (q.size?.length) and.push({ variants: { some: { size: { in: q.size }, active: true } } });
+  if (q.size?.length) {
+    const sizes = [...new Set(q.size.flatMap((s) => [s, s.toUpperCase(), s.toLowerCase()]))];
+    and.push({ variants: { some: { size: { in: sizes }, active: true } } });
+  }
   if (q.color?.length) and.push({ colors: { some: { name: { in: q.color } } } });
   if (q.availability?.length) and.push({ availability: { in: q.availability } });
   if (q.minPrice !== undefined || q.maxPrice !== undefined) and.push({ price: { gte: q.minPrice, lte: q.maxPrice } });

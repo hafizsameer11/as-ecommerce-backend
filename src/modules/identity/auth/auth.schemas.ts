@@ -19,7 +19,7 @@ export const loginSchema = z.object({ email, password: z.string().min(1).max(128
 export const twoFactorLoginSchema = z.object({ challenge: z.string().min(10), code: z.string().trim().min(6).max(12) });
 export const otpRequestSchema = z.object({
   target: z.string().trim().min(5).max(190),
-  purpose: z.enum(["login", "verify_email", "verify_phone"]).default("login"),
+  purpose: z.enum(["login", "verify_email", "verify_phone", "reset_password"]).default("login"),
 });
 export const otpVerifySchema = otpRequestSchema.extend({ code: z.string().trim().length(6) });
 export const forgotSchema = z.object({ email });

@@ -17,7 +17,10 @@ export async function registerCustomer(over: Partial<{ email: string; password: 
   const password = over.password ?? "Password123!";
   const res = await api().post("/api/v1/store/auth/register").send({ name: over.name ?? "John Doe", email, password });
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
-  return { email, password, token: res.body.data.accessToken as string, refreshToken: res.body.data.refreshToken as string, customer: res.body.data.customer };
+  await prisma.customer.update({ where: { email }, data: { emailVerifiedAt: new Date() } });
+  const login = await api().post("/api/v1/store/auth/login").send({ email, password });
+  if (login.status !== 200) throw new Error(`login after register failed: ${login.status} ${JSON.stringify(login.body)}`);
+  return { email, password, token: login.body.data.accessToken as string, refreshToken: login.body.data.refreshToken as string, customer: login.body.data.customer };
 }
 
 export async function createAdmin(role: AdminRole = "super_admin", password = "AdminPass123!") {

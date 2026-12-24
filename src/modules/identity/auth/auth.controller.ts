@@ -5,8 +5,11 @@ import { clearAuthCookies, CUSTOMER_REFRESH_COOKIE, metaFrom, setAuthCookies } f
 import type { ForgotBody, LoginBody, OtpRequestBody, OtpVerifyBody, RefreshBody, RegisterBody, ResetBody, TwoFactorLoginBody } from "./auth.schemas";
 
 /** login/register responses carry tokens in the body (mobile) and as httpOnly cookies (web) */
-function withCookies<T extends { accessToken?: string; refreshToken?: string }>(ctx: Ctx, r: T) {
-  if (r.accessToken && r.refreshToken) setAuthCookies(ctx.res, { accessToken: r.accessToken, refreshToken: r.refreshToken });
+function withCookies<T extends object>(ctx: Ctx, r: T) {
+  const tokens = r as { accessToken?: string; refreshToken?: string };
+  if (tokens.accessToken && tokens.refreshToken) {
+    setAuthCookies(ctx.res, { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+  }
   return r;
 }
 

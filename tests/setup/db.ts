@@ -17,7 +17,7 @@ export async function resetDb() {
     await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
     for (const t of tables!) await tx.$executeRawUnsafe(`DELETE FROM \`${t}\``);
     await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
-  });
+  }, { timeout: 60_000 });
   settingsService.clearCache();
   clearPermissionCache();
   await seedReferenceData(prisma);
