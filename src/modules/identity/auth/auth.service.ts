@@ -143,7 +143,8 @@ export const authService = {
       data: { customerId: owner?.id ?? customerId, target: isEmail ? target.toLowerCase() : target, purpose, codeHash: sha256(code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
     });
     if (isEmail) {
-      await messaging.email(target, "auth.otp", { code });
+      const delivered = await messaging.email(target, "auth.otp", { code });
+      if (!delivered) throw new ApiError(503, "MAIL_FAILED", "We could not send the code to that email. Please try again.");
     } else {
       // Phone OTP: WhatsApp (WATI) + SMS so verification still works if one channel is down
       await Promise.all([

@@ -56,12 +56,17 @@ export const messaging = {
   render,
   async email(to: string, code: string, vars: Vars, attachments?: MailAttachment[]) {
     const r = await render(code, "email", vars);
-    if (!r) return;
+    if (!r) {
+      logger.error({ code, to }, "email skipped: template missing or paused");
+      return false;
+    }
     try {
       await mail.send({ to, subject: r.subject, text: r.body, html: await emailHtml(r.subject, r.body, r.ctaLabel, r.link, { preheader: r.preheader }), attachments });
       await prisma.messageTemplate.updateMany({ where: { code, channel: "email" }, data: { sentCount: { increment: 1 } } });
+      return true;
     } catch (err) {
-      logger.error({ err, code }, "email failed");
+      logger.error({ err, code, to }, "email failed");
+      return false;
     }
   },
   async sms(to: string, code: string, vars: Vars) {

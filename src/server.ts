@@ -30,6 +30,9 @@ server.listen(env.PORT, () => {
   }
 });
 if (isProd && !env.METRICS_TOKEN) logger.warn("METRICS_TOKEN is not set: GET /metrics is public");
+if (isProd && (env.SMTP_HOST === "localhost" || env.SMTP_HOST === "127.0.0.1")) {
+  logger.error("SMTP_HOST is localhost in production; OTP and order emails will not be delivered");
+}
 
 let stopping = false;
 /**

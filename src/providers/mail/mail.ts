@@ -13,7 +13,9 @@ class SmtpProvider implements MailProvider {
   private transport = nodemailer.createTransport({
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
-    secure: false,
+    // 465 is implicit TLS (Hostinger and most hosts). 587 uses STARTTLS.
+    secure: env.SMTP_PORT === 465,
+    requireTLS: env.SMTP_PORT === 587,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   });
   async send(msg: MailMessage) {
