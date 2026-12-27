@@ -15,7 +15,7 @@ export const authStoreRoutes = new ModuleRouter({ surface: "store", prefix: "/au
   .post("/login/2fa", { summary: "Complete sign-in with a TOTP or recovery code", body: s.twoFactorLoginSchema, middleware: [authLimiter] }, c.loginTwoFactor)
   .post("/otp/request", { summary: "Send a one-time code (login / verify email / verify phone)", auth: "optionalCustomer", body: s.otpRequestSchema, middleware: [otpLimiter] }, c.requestOtp)
   .post("/otp/verify", { summary: "Verify a one-time code", auth: "optionalCustomer", body: s.otpVerifySchema, middleware: [authLimiter] }, c.verifyOtp)
-  .post("/password/forgot", { summary: "Email a password reset link", body: s.forgotSchema, middleware: [otpLimiter] }, c.forgot)
-  .post("/password/reset", { summary: "Set a new password from a reset link", body: s.resetSchema, middleware: [authLimiter] }, c.reset)
+  .post("/password/forgot", { summary: "Email a 6-digit password reset code", body: s.forgotSchema, middleware: [otpLimiter] }, c.forgot)
+  .post("/password/reset", { summary: "Set a new password from a reset code", body: s.resetSchema, middleware: [authLimiter] }, c.reset)
   .post("/refresh", { summary: "Rotate refresh token (body for mobile, cookie for web)", body: s.refreshSchema }, c.refresh)
   .post("/logout", { summary: "Sign out this device", auth: "optionalCustomer" }, c.logout);

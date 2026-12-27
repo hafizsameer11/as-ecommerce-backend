@@ -50,7 +50,7 @@ The mock catalogue had a few data errors. They were fixed while importing. Check
 | Tiers | Upgrade the moment an order is paid; downgrade only in the nightly recompute (rolling 12-month spend) — the nightly run also overrides tiers set by hand |
 | Club bonuses | Sign-up 250 pts, review 50 pts (admin UI values), birthday 500 pts |
 | Referrals | Advocate gets ₦15,000 wallet credit, friend gets 10 % off a first order of ₦50,000+ (admin UI values; the customer page said ₦5,000). Qualifies after delivery + 7-day return window with no refund. Self-referrals blocked; suspicious ones flagged |
-| Drop reservations | Deposit = the drop's `depositPct` (20 %). Hold 30 min to pay the deposit. Customer can cancel up to 48 h before release → deposit back to wallet. Balance window 72 h after release; stock is held for reserved sizes at release |
+| Drop reservations | Deposit = the drop's `depositPct` (50 %). Hold 30 min to pay the deposit. Customer can cancel up to 48 h before release → deposit back to wallet. Balance window 72 h after release; stock is held for reserved sizes at release |
 | Concierge | Guests can submit and track requests (number + email); paying a quote needs an account. Priority from tier (Signature = VIP, Gold = Priority). One live quote per request. Money arriving for a declined/expired quote is refunded automatically |
 | Ledger | Sales, VAT, shipping, wallet, fees, refunds, payouts, drop deposits, concierge deposits/fees and points liability post automatically |
 | Return windows | 7 days from delivery for normal returns. "Damaged or defective" must be reported within 48 h with at least one photo. Fragrances, underwear, swimwear, personal care can't be returned for any reason (setting `returns.nonReturnableCategories`) — *confirm whether damaged fragrances should be accepted* |
@@ -83,11 +83,11 @@ Storefront free-shipping copy in **asl-web** / **asl-mobile** now reads `shippin
 |---|---|---|
 | D4 | Drop deposit when the balance is never paid | **Kept (forfeited)** by default; setting `drops.depositRefundable = true` refunds it instead |
 | D10 | Value of 1 point | ₦5 (from the redeem page: 500 pts = ₦2,500). The UIs disagree — confirm |
-| D11 | Drop deposit % | 20 % per drop (admin-editable). Store UIs use each drop's `depositPct` and `drops.depositPctDefault` from public settings (no live **50 %** marketing copy in asl-web / asl-mobile) |
+| D11 | Drop deposit % | 50 % per drop (admin-editable). Store UIs use each drop's `depositPct` and `drops.depositPctDefault` from public settings |
 | D13 | Return policy text says sale / clearance / limited-edition items can't be returned | The backend does **not** block them yet — confirm the rule, then add those categories/flags |
 | D14 | Gift cards | Mentioned in an FAQ but no feature exists — FAQ seeded as draft |
 | D12 | Concierge refunds after payment | **Built**: admin refund to card or wallet; partial refund = price reduction; full refund needs cancel, anything kept is a cancellation fee. Customers can't cancel a paid request themselves (pointed to support) |
-| D5 | Guest checkout | Off (setting exists: `checkout.guestCheckout`) |
+| D5 | Guest checkout | On (setting exists: `checkout.guestCheckout`; admin can turn it off) |
 | D6 | Charge in foreign currencies? | No — display conversion only, settle in NGN |
 | D2 | Payment provider | **Paystack adapter ready** (`PAYMENT_PROVIDER=paystack` + keys). Mock remains for dev |
 | D7 | FREESHIP (auto, all channels, ₦150k+) also makes **international** DHL delivery free | Kept as the admin mock defined it. Inside Nigeria delivery is already free above ₦150k, so today FREESHIP only changes international orders. Restrict it if that's not intended |

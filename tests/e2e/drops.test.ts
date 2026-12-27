@@ -97,7 +97,7 @@ describe("drop reservations: reserve → deposit → release → balance → ord
     p = await pickProduct(4);
     const d = await createDrop(p, { allocation: 2 });
     dropId = d.id;
-    expect(d.depositPct).toBe(20);
+    expect(d.depositPct).toBe(50);
     expect(d.allocation).toBe(2);
     const dup = await api().post(`${A}/drops`).set(bearer(admin)).send({ productId: p.handle, releaseAt: new Date(Date.now() + 9 * 86_400_000).toISOString(), allocation: 3 });
     expect(dup.status).toBe(409);
@@ -107,7 +107,7 @@ describe("drop reservations: reserve → deposit → release → balance → ord
     a = await registerCustomer();
     const r = await reserve(a.token, dropId, p.size);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    const deposit = Math.round(p.price * 0.2);
+    const deposit = Math.round(p.price * 0.5);
     expect(r.body.data.reservation).toMatchObject({ status: "pending_deposit", price: p.price, deposit, balance: p.price - deposit, size: p.size, depositPaid: false });
     expect(r.body.data.reservation.number).toMatch(/^RSV-/);
     expect(r.body.data.payment.authorizationUrl).toBeTruthy();

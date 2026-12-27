@@ -250,7 +250,7 @@ export const settingsDefaults: { [G in SettingsGroup]: SettingsOf<G> } = {
   },
   brand: { primary: "#cc5000", accent: "#cc5000", ink: "#0f0f0f", bg: "#faf8f3", radius: 4, fontDisplay: "Inter Tight", fontBody: "Inter Tight" },
   checkout: {
-    guestCheckout: false,
+    guestCheckout: true,
     requirePhone: true,
     askGiftMessage: false,
     autoApplyBestCoupon: false,
@@ -343,7 +343,7 @@ export const settingsDefaults: { [G in SettingsGroup]: SettingsOf<G> } = {
     downloadOffer: { enabled: true, percent: 10, label: "App Download Reward", validDays: 30 },
   },
   // D4 default: an unpaid balance forfeits the deposit; cancelling before release refunds it (wallet = instant)
-  drops: { balanceWindowHours: 72, depositPctDefault: 20, depositRefundable: false, reservationHoldMinutes: 30, cancelCutoffHours: 48, cancelRefundTo: "wallet" },
+  drops: { balanceWindowHours: 72, depositPctDefault: 50, depositRefundable: false, reservationHoldMinutes: 30, cancelCutoffHours: 48, cancelRefundTo: "wallet" },
   // admin tickets mock: every ticket due 8 h after it was opened → normal = 8 h
   support: { firstResponseHours: { low: 24, normal: 8, high: 4, urgent: 1 }, defaultPriority: "normal" },
   // admin /notification-settings mock values (Slack / SMS are not wired yet: test sends are mocked)

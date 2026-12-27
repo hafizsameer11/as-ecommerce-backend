@@ -421,7 +421,7 @@ const FAQS: FaqSeed[] = [
   ["other", "How do I find my size, and how do I care for my items?", `We provide detailed size guides for each product, tailored to the brand and fit, so you can shop with confidence. Care instructions and material composition are provided whenever possible. Still unsure? Contact us at ${EMAIL} and we will be happy to assist.`],
   ["other", "Do you offer discounts, sales or a loyalty program?", "We run special promotions and seasonal sales throughout the year, announced through our newsletter and social channels. Our ASL Club loyalty program lets you earn points on purchases that can be redeemed for future discounts - our way of thanking you for your continued support."],
   ["other", "Do you offer wholesale or bulk purchasing?", `Yes, we offer wholesale and bulk purchasing for businesses and resellers. For large or custom orders, reach out to our sales team at ${EMAIL} for more information.`],
-  ["other", "I forgot my account password. What do I do?", "Tap Forgot Password on the sign-in page, enter your email address, and we will send you a link to reset your password."],
+  ["other", "I forgot my account password. What do I do?", "Tap Forgot Password on the sign-in page, enter your email address, and we will send you a 6-digit code to reset your password."],
   // old: "Monday to Friday, 9 AM - 7 PM" → profile.serviceHours
   ["other", "How do I contact customer service?", `You can reach us at ${EMAIL} or on WhatsApp at {{profile.whatsapp}}. Our customer service team is available {{profile.serviceHoursText}} and is always happy to help.`],
 ];

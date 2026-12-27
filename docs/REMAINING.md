@@ -31,7 +31,7 @@ Outbox implemented (`queued` → job `payments.send-refunds`). Apply migration `
 | # | Question | Current default |
 |---|---|---|
 | D10 | Value of 1 loyalty point | ₦5 |
-| D11 | Drop deposit % (UIs say 50 %) | 20 % per drop |
+| D11 | Drop deposit % | 50 % per drop |
 | D4 | Drop balance never paid | Deposit kept |
 | D7 | FREESHIP also makes international delivery free | Yes (as admin mock defined) |
 | D13 | Sale / clearance / limited items non-returnable? | Not blocked yet |
@@ -39,7 +39,7 @@ Outbox implemented (`queued` → job `payments.send-refunds`). Apply migration `
 | — | Referral reward | ₦15,000 advocate credit / 10 % friend (customer page said ₦5,000) |
 | — | Damaged fragrances returnable? | No (never returnable) |
 | — | `tr3` brand | Set to ASL ORIGINALS — confirm |
-| D5 | Guest checkout | Off |
+| D5 | Guest checkout | On |
 | D2 | Payment provider | Paystack adapter ready; needs live keys |
 
 ## 3. Frontend work

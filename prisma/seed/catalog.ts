@@ -201,7 +201,7 @@ export async function seedCatalog(prisma: PrismaClient, log = console.log) {
     await prisma.drop.create({
       data: {
         productId: pid, releaseAt: new Date(now + (i * 5 + 4) * 86_400_000), allocation: d.allocation,
-        reservedCount: Math.min(d.reservedCount, d.allocation - 2), teaser: d.teaser, depositPct: 20, status: "upcoming",
+        reservedCount: Math.min(d.reservedCount, d.allocation - 2), teaser: d.teaser, depositPct: 50, status: "upcoming",
       },
     });
   }

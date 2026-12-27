@@ -350,7 +350,7 @@ model Drop {
   releaseAt     DateTime
   allocation    Int
   reservedCount Int           @default(0)
-  depositPct    Int           @default(20)
+  depositPct    Int           @default(50)
   teaser        String?       @db.Text
   status        DropStatus    @default(upcoming)
   createdAt     DateTime      @default(now())

@@ -98,15 +98,25 @@ export async function seedReferenceData(prisma: PrismaClient) {
     });
   }
 
-  // ── default warehouse + pickup store ──
+  // ── default warehouse + pickup stores (create missing stores; leave admin edits alone) ──
   await prisma.warehouse.upsert({ where: { code: "LOS-01" }, create: { name: "Lagos Main", code: "LOS-01", city: "Lagos", isDefault: true }, update: {} });
-  if ((await prisma.pickupLocation.count()) === 0)
-    await prisma.pickupLocation.create({
-      data: {
-        name: "ASL ORIGINALS Lekki", address: "The Lennox Mall, Admiralty Way, Lekki Phase 1", city: "Lagos", state: "Lagos",
-        phone: "+234 810 123 4567", hours: "Mon - Sat: 10:00 AM - 9:00 PM · Sun: 12:00 PM - 7:00 PM", concierge: true,
-      },
-    });
+  const pickupStores = [
+    { name: "ASL ORIGINALS Lekki", address: "The Lennox Mall, Admiralty Way, Lekki Phase 1", city: "Lagos", state: "Lagos", concierge: true },
+    { name: "ASL ORIGINALS Ikoyi", address: "12A Bourdillon Road, Ikoyi", city: "Lagos", state: "Lagos", concierge: true },
+    { name: "ASL ORIGINALS Victoria Island", address: "15 Adeola Odeku Street, Victoria Island", city: "Lagos", state: "Lagos", concierge: true },
+    { name: "ASL ORIGINALS Abuja", address: "18 Gana Street, Maitama", city: "Abuja", state: "FCT", concierge: false },
+  ] as const;
+  for (const store of pickupStores) {
+    const existing = await prisma.pickupLocation.findFirst({ where: { name: store.name } });
+    if (!existing)
+      await prisma.pickupLocation.create({
+        data: {
+          ...store,
+          phone: "+234 810 123 4567",
+          hours: "Mon - Sat: 10:00 AM - 9:00 PM · Sun: 12:00 PM - 7:00 PM",
+        },
+      });
+  }
 
   // ── chart of accounts (admin /ledger) ──
   const accounts = [

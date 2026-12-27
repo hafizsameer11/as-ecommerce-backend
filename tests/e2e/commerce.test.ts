@@ -5,6 +5,7 @@ import { resetDb } from "../setup/db";
 import { prisma } from "@/core/db/prisma";
 import { seedCatalog } from "../../prisma/seed/catalog";
 import { ordersService } from "@/modules/commerce/orders/orders.service";
+import { settingsService } from "@/modules/platform/settings/settings.service";
 
 const S = "/api/v1/store";
 const A = "/api/v1/admin";
@@ -323,11 +324,30 @@ describe("checkout → order → payment", () => {
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("cancelled");
   });
 
-  it("guest checkout is off by default (setting)", async () => {
+  it("guest checkout is on by default and can be turned off", async () => {
     const p = await pickProduct(N(20_000), N(70_000));
     const add = await api().post(`${S}/cart/items`).send({ productId: p.handle, size: p.size, color: p.color, qty: 1 });
-    const r = await api().post(`${S}/checkout/place-order`).set("X-Cart-Token", add.body.data.guestToken).set("Idempotency-Key", uniq("g")).send({});
-    expect(r.status).toBe(401);
+    const token = add.body.data.guestToken as string;
+    const ck = await api().get(`${S}/checkout`).set("X-Cart-Token", token);
+    expect(ck.status).toBe(200);
+    expect(ck.body.data.rules.guestCheckout).toBe(true);
+    expect(ck.body.data.pickupLocations.length).toBeGreaterThan(1);
+
+    const upd = await api().patch(`${S}/checkout`).set("X-Cart-Token", token).send({
+      contact: { email: "guest.checkout@example.com", phone: "+2348012345678", subscribe: false },
+      delivery: "ship",
+      address: lagos,
+    });
+    expect(upd.status).toBe(200);
+    const placed = await api().post(`${S}/checkout/place-order`).set("X-Cart-Token", token).set("Idempotency-Key", uniq("g")).send({ expectedTotal: upd.body.data.totals.total });
+    expect(placed.status).toBe(201);
+    expect(placed.body.data.order.number).toMatch(/^ASL-ORD-\d+$/);
+
+    await settingsService.update("checkout", { guestCheckout: false }, "test");
+    const add2 = await api().post(`${S}/cart/items`).send({ productId: p.handle, size: p.size, color: p.color, qty: 1 });
+    const blocked = await api().post(`${S}/checkout/place-order`).set("X-Cart-Token", add2.body.data.guestToken).set("Idempotency-Key", uniq("g2")).send({});
+    expect(blocked.status).toBe(401);
+    await settingsService.update("checkout", { guestCheckout: true }, "test");
   });
 
   it("first-order coupon rules (WELCOME10: new customers, min ₦50k, cap ₦25k)", async () => {
