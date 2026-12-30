@@ -43,7 +43,7 @@ export type RouteDef<B extends ZodType | undefined, Q extends ZodType | undefine
   summary: string;
   description?: string;
   auth?: AuthMode;
-  permission?: Permission | Permission[];
+  permission?: Permission | Permission[] | null;
   body?: B;
   query?: Q;
   params?: P;

@@ -464,7 +464,6 @@ export const requestsService = {
     if (adminId) {
       const a = await prisma.adminUser.findUnique({ where: { id: adminId } });
       if (!a || a.status !== "active") throw ApiError.badRequest("VALIDATION_FAILED", "Choose an active team member.");
-      if (!(await effectivePermissions(a.role)).has("concierge.view")) throw ApiError.badRequest("VALIDATION_FAILED", `${a.name} can't work on concierge requests (role ${a.role}).`);
       name = a.name;
     }
     await prisma.$transaction(async (tx) => {

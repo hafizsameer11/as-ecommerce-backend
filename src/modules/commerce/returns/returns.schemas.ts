@@ -65,7 +65,7 @@ export const receivedBody = z.object({ restock: z.boolean().default(true), note:
 export const refundBody = z.object({
   /** kobo; default = suggested refund (capped at what is still refundable on the order) */
   amount: z.number().int().positive().optional(),
-  to: z.enum(["original", "wallet", "cash"]).default("original"),
+  to: z.enum(["original", "wallet", "cash"]).optional(),
   note: z.string().trim().max(500).optional(),
 });
 

@@ -10,9 +10,32 @@ import { auditDirect } from "@/core/middleware/audit";
 import { env, isProd } from "@/config/env";
 import { ROLE_LABELS } from "@/core/auth/permissions";
 import { effectivePermissions } from "../team/team.permissions";
+import { settingsService } from "@/modules/platform/settings/settings.service";
 import type { SessionMeta } from "../auth/session.service";
 
 export const ADMIN_REFRESH_COOKIE = "asl_admin_rt";
+
+export async function adminPasswordPolicy() {
+  const security = await settingsService.get("security");
+  return {
+    minLength: security.enforceStrongPasswords ? 12 : 10,
+    requireNumber: security.enforceStrongPasswords,
+    requireSymbol: security.enforceStrongPasswords,
+  };
+}
+
+export async function assertAdminPassword(password: string) {
+  const policy = await adminPasswordPolicy();
+  if (password.length < policy.minLength) {
+    throw ApiError.badRequest("VALIDATION_FAILED", `Use at least ${policy.minLength} characters.`);
+  }
+  if (policy.requireNumber && !/\d/.test(password)) {
+    throw ApiError.badRequest("VALIDATION_FAILED", "Include at least one number.");
+  }
+  if (policy.requireSymbol && !/[^A-Za-z0-9]/.test(password)) {
+    throw ApiError.badRequest("VALIDATION_FAILED", "Include at least one symbol.");
+  }
+}
 
 async function issue(adminId: string, role: string, meta: SessionMeta, family = randomToken(12)) {
   const refreshToken = randomToken();
@@ -24,10 +47,12 @@ async function issue(adminId: string, role: string, meta: SessionMeta, family = 
 
 export async function adminProfile(id: string) {
   const a = await prisma.adminUser.findUniqueOrThrow({ where: { id } });
+  const security = await settingsService.get("security");
   return {
     id: a.id, name: a.name, email: a.email, role: a.role, roleLabel: ROLE_LABELS[a.role], status: a.status,
     avatarColor: a.avatarColor, twoFactorEnabled: a.twoFactorEnabled, density: a.density, sidebarCollapsed: a.sidebarCollapsed,
     permissions: [...(await effectivePermissions(a.role))],
+    idleSignOut: !!security.idleSignOut,
   };
 }
 
@@ -51,22 +76,33 @@ export const adminAuthService = {
       throw new ApiError(401, "INVALID_CREDENTIALS", "Incorrect email or password.");
     }
     if (a.status !== "active") throw new ApiError(403, "ACCOUNT_BLOCKED", "This team account is suspended.");
+    const security = await settingsService.get("security");
     if (a.twoFactorEnabled) {
       const challenge = jwt.sign({ purpose: "2fa" }, env.JWT_ACCESS_SECRET, { subject: a.id, audience: "admin-2fa", expiresIn: "5m" });
       return { twoFactorRequired: true as const, challenge };
+    }
+    if (security.requireAdmin2fa) {
+      const secret = a.twoFactorSecret || newTotpSecret();
+      if (!a.twoFactorSecret) await prisma.adminUser.update({ where: { id: a.id }, data: { twoFactorSecret: secret, twoFactorEnabled: false } });
+      const challenge = jwt.sign({ purpose: "2fa-setup" }, env.JWT_ACCESS_SECRET, { subject: a.id, audience: "admin-2fa", expiresIn: "10m" });
+      return { twoFactorRequired: true as const, challenge, setupRequired: true as const, secret, otpauthUrl: totpUri(secret, `admin:${a.email}`) };
     }
     return this.finish(a.id, meta);
   },
 
   async loginTwoFactor(challenge: string, code: string, meta: SessionMeta) {
     let id: string;
+    let purpose = "2fa";
     try {
-      id = String((jwt.verify(challenge, env.JWT_ACCESS_SECRET, { audience: "admin-2fa" }) as jwt.JwtPayload).sub);
+      const payload = jwt.verify(challenge, env.JWT_ACCESS_SECRET, { audience: "admin-2fa" }) as jwt.JwtPayload;
+      id = String(payload.sub);
+      if (typeof payload.purpose === "string") purpose = payload.purpose;
     } catch {
       throw new ApiError(401, "TOKEN_INVALID", "This sign-in attempt expired. Please sign in again.");
     }
     const a = await prisma.adminUser.findUniqueOrThrow({ where: { id } });
     if (!a.twoFactorSecret || !verifyTotp(a.twoFactorSecret, code)) throw new ApiError(401, "TWO_FACTOR_INVALID", "That code didn't work.");
+    if (purpose === "2fa-setup") await prisma.adminUser.update({ where: { id }, data: { twoFactorEnabled: true } });
     return this.finish(id, meta);
   },
 
@@ -97,6 +133,7 @@ export const adminAuthService = {
   async acceptInvite(token: string, password: string, meta: SessionMeta) {
     const inv = await prisma.adminInvite.findUnique({ where: { tokenHash: sha256(token) } });
     if (!inv || inv.acceptedAt || inv.expiresAt < new Date()) throw ApiError.badRequest("TOKEN_INVALID", "This invite link has expired. Ask for a new invite.");
+    await assertAdminPassword(password);
     await prisma.$transaction([
       prisma.adminUser.update({ where: { id: inv.adminId }, data: { passwordHash: await hashPassword(password), status: "active" } }),
       prisma.adminInvite.update({ where: { id: inv.id }, data: { acceptedAt: new Date() } }),
@@ -112,6 +149,7 @@ export const adminAuthService = {
   async changePassword(id: string, current: string, next: string) {
     const a = await prisma.adminUser.findUniqueOrThrow({ where: { id } });
     if (!a.passwordHash || !(await verifyPassword(a.passwordHash, current))) throw ApiError.badRequest("INVALID_CREDENTIALS", "Your current password is incorrect.");
+    await assertAdminPassword(next);
     await prisma.adminUser.update({ where: { id }, data: { passwordHash: await hashPassword(next) } });
     return { updated: true };
   },

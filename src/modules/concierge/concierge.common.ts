@@ -30,15 +30,15 @@ export const CUSTOMER_CANCELLABLE: ConciergeStatus[] = ["new", "sourcing", "quot
  * `quoted` only comes from sending a quote; `payment_pending` / `approved` only from the customer accepting + paying.
  */
 export const ADMIN_TRANSITIONS: Record<ConciergeStatus, ConciergeStatus[]> = {
-  new: ["sourcing", "cancelled", "unavailable"],
-  sourcing: ["new", "cancelled", "unavailable"],
-  quoted: ["sourcing", "cancelled", "unavailable"],
-  payment_pending: ["sourcing", "cancelled"],
-  approved: ["ordered"],
-  ordered: ["in_transit"],
-  in_transit: ["delivered"],
+  new: ["sourcing", "quoted", "approved", "ordered", "cancelled", "unavailable"],
+  sourcing: ["new", "quoted", "approved", "ordered", "cancelled", "unavailable"],
+  quoted: ["sourcing", "approved", "payment_pending", "ordered", "cancelled", "unavailable"],
+  payment_pending: ["sourcing", "quoted", "approved", "ordered", "cancelled"],
+  approved: ["ordered", "in_transit", "sourcing", "cancelled"],
+  ordered: ["in_transit", "delivered", "approved"],
+  in_transit: ["delivered", "ordered"],
   delivered: [],
-  cancelled: [],
+  cancelled: ["sourcing"],
   unavailable: ["sourcing"],
 };
 

@@ -1,5 +1,5 @@
 /**
- * Thin promotional strips (asl-admin /banners): top bar, checkout, cart nudge, category / product ribbons,
+ * Thin promotional strips (asl-admin /banners): homepage, top bar, checkout, cart nudge, category / product ribbons,
  * concierge strip. Priority 1 is shown first within a placement.
  */
 import type { Banner, Prisma } from "@/generated/prisma/client";
@@ -94,6 +94,7 @@ export const bannersService = {
 
   async create(b: BannerBody) {
     checkTemplate(b.message, b.cta);
+    if (b.startsAt && b.endsAt && b.endsAt <= b.startsAt) throw ApiError.badRequest("VALIDATION_FAILED", "End date must be after start date");
     const status = effectiveStatus(b.status, b.startsAt, b.endsAt);
     const row = await prisma.banner.create({
       data: { ...b, status, priority: b.priority ?? (await nextPriority(b.placement)), icon: b.icon ?? null },
@@ -106,6 +107,7 @@ export const bannersService = {
     checkTemplate(patch.message, patch.cta);
     const startsAt = patch.startsAt === undefined ? cur.startsAt : patch.startsAt;
     const endsAt = patch.endsAt === undefined ? cur.endsAt : patch.endsAt;
+    if (startsAt && endsAt && endsAt <= startsAt) throw ApiError.badRequest("VALIDATION_FAILED", "End date must be after start date");
     const status = effectiveStatus(patch.status ?? cur.status, startsAt, endsAt);
     const moving = patch.placement && patch.placement !== cur.placement;
     const priority = patch.priority ?? (moving ? await nextPriority(patch.placement!) : undefined);

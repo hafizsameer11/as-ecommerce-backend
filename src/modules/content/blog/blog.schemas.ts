@@ -33,7 +33,9 @@ export const postCreate = patchOf(postFields).extend({
   featured: z.boolean().default(false),
   status: z.enum(["draft", "published"]).default("draft"),
 });
-export const postPatch = patchOf(postFields);
+export const postPatch = patchOf(postFields).extend({
+  publishedAt: z.coerce.date().nullable().optional(),
+});
 export const postStatusBody = z.object({ status: z.enum(["draft", "scheduled", "published", "archived"]), scheduledFor: z.coerce.date().nullable().optional() });
 
 export const postListQuery = pageQuery.extend({

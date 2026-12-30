@@ -162,7 +162,7 @@ enum DeviceTarget {
 model Banner {
   id          String          @id @default(cuid())
   name        String
-  /// top_bar | checkout | cart_nudge | category_ribbon | product_ribbon | concierge_strip
+  /// homepage | top_bar | checkout | cart_nudge | category_ribbon | product_ribbon | concierge_strip
   placement   String
   priority    Int             @default(0)
   status      PlacementStatus @default(draft)

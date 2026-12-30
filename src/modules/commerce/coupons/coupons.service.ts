@@ -281,6 +281,9 @@ export const couponsService = {
     const before = await this.get(id);
     if (patch.code && patch.code !== before.code && (await prisma.coupon.findUnique({ where: { code: patch.code } })))
       throw ApiError.conflict("CONFLICT", `Code ${patch.code} already exists.`);
+    const startsAt = patch.startsAt === undefined ? (before.startsAt ? new Date(before.startsAt) : null) : patch.startsAt;
+    const endsAt = patch.endsAt === undefined ? (before.endsAt ? new Date(before.endsAt) : null) : patch.endsAt;
+    if (startsAt && endsAt && endsAt <= startsAt) throw ApiError.badRequest("VALIDATION_FAILED", "End date must be after start date");
     const after = toAdmin(await prisma.coupon.update({ where: { id }, data: patch }));
     return { before, after };
   },

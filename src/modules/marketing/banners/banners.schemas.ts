@@ -3,7 +3,7 @@ import { pageQuery } from "@/core/http/pagination";
 import { DEVICES, STATUSES } from "../impressions/placements";
 import { patchOf } from "@/core/http/patch-schema";
 
-export const BANNER_PLACEMENTS = ["top_bar", "checkout", "cart_nudge", "category_ribbon", "product_ribbon", "concierge_strip"] as const;
+export const BANNER_PLACEMENTS = ["homepage", "top_bar", "checkout", "cart_nudge", "category_ribbon", "product_ribbon", "concierge_strip"] as const;
 export const BANNER_AUDIENCES = ["all", "guest", "member", "vip"] as const;
 export const BANNER_STYLES = ["solid", "gradient", "outline"] as const;
 export const BANNER_ICONS = ["sparkles", "gift", "truck", "flame", "crown", "none"] as const;

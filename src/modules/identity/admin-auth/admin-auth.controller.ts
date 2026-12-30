@@ -2,7 +2,7 @@ import type { Response } from "express";
 import type { Ctx } from "@/core/http/router";
 import { ApiError } from "@/core/http/errors";
 import { metaFrom } from "../auth/session.service";
-import { ADMIN_REFRESH_COOKIE, adminAuthService as svc, adminProfile, clearAdminCookies, setAdminCookies } from "./admin-auth.service";
+import { ADMIN_REFRESH_COOKIE, adminAuthService as svc, adminPasswordPolicy, adminProfile, clearAdminCookies, setAdminCookies } from "./admin-auth.service";
 import { env } from "@/config/env";
 import type {
   AcceptInviteBody, AdminBootstrapBody, AdminChangePasswordBody, AdminLoginBody, AdminPreferencesBody, AdminRefreshBody, AdminTotpCodeBody, AdminTwoFactorLoginBody,
@@ -29,6 +29,7 @@ export const adminAuthController = {
     return { signedOut: true };
   },
   acceptInvite: async ({ body, req, res }: Ctx<AcceptInviteBody>) => withCookies(res, await svc.acceptInvite(body.token, body.password, metaFrom(req))),
+  passwordPolicy: () => adminPasswordPolicy(),
   bootstrap: async ({ body }: Ctx<AdminBootstrapBody>) => {
     if (!env.ADMIN_BOOTSTRAP_SECRET || body.secret !== env.ADMIN_BOOTSTRAP_SECRET) {
       throw ApiError.unauthenticated("Bootstrap is not enabled.");

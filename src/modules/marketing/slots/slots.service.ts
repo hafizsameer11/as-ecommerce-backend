@@ -107,6 +107,7 @@ export const slotsService = {
 
   async create(b: SlotBody) {
     checkTemplate(b.eyebrow, b.headline, b.subhead, b.cta, b.secondaryCta);
+    if (b.startsAt && b.endsAt && b.endsAt <= b.startsAt) throw ApiError.badRequest("VALIDATION_FAILED", "End date must be after start date");
     const status = effectiveStatus(b.status, b.startsAt, b.endsAt);
     const row = await prisma.slot.create({ data: { ...b, status, position: b.position ?? (await nextPosition(b.page)) } });
     if (row.imageUrl) await mediaService.syncUsage("slot", row.id, [row.imageUrl]);
@@ -118,6 +119,7 @@ export const slotsService = {
     checkTemplate(patch.eyebrow, patch.headline, patch.subhead, patch.cta, patch.secondaryCta);
     const startsAt = patch.startsAt === undefined ? cur.startsAt : patch.startsAt;
     const endsAt = patch.endsAt === undefined ? cur.endsAt : patch.endsAt;
+    if (startsAt && endsAt && endsAt <= startsAt) throw ApiError.badRequest("VALIDATION_FAILED", "End date must be after start date");
     const status = effectiveStatus(patch.status ?? cur.status, startsAt, endsAt);
     const moving = patch.page && patch.page !== cur.page;
     const position = patch.position ?? (moving ? await nextPosition(patch.page!) : undefined);

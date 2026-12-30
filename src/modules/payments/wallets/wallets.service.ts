@@ -53,6 +53,11 @@ type WithdrawalMeta = {
   transfer?: { status: "sending" | "sent" | "success" | "failed"; by?: string; at: string; code?: string | null };
 };
 
+function withdrawalMeta(raw: Prisma.JsonValue | null | undefined): Partial<WithdrawalMeta> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return raw as Partial<WithdrawalMeta>;
+}
+
 async function post(tx: Tx, customerId: string, i: PostInput) {
   const w = await lockWallet(tx, customerId);
   if (w.frozen && !i.allowFrozen) throw ApiError.conflict("WALLET_FROZEN", "Your wallet is on hold. Please contact support.");
@@ -81,7 +86,8 @@ const toCustomerTx = (t: WalletTransaction) => ({
   title: t.title,
   sub: t.subtitle ?? "",
   type: t.amount >= 0 ? "Credit" : "Debit",
-  amount: Math.abs(t.amount),
+  /** signed kobo: credits positive, withdrawals/spends negative */
+  amount: t.amount,
   status: t.status === "completed" ? "Completed" : t.status === "pending" ? "Pending" : t.status === "reversed" ? "Reversed" : "Failed",
   kind: t.kind,
   createdAt: t.createdAt,
@@ -164,12 +170,18 @@ export const walletsService = {
     const t = await prisma.$transaction(async (tx) => {
       const row = await lockTx(tx, txId);
       if (row.kind !== "withdrawal" || row.status !== "pending") throw ApiError.conflict("INVALID_STATE", "Only pending withdrawals can be paid out.");
-      const m = row.meta as WithdrawalMeta;
+      const m = withdrawalMeta(row.meta);
       if (m.transfer) throw ApiError.conflict("INVALID_STATE", "This withdrawal was already sent to the bank. Waiting for the provider's confirmation.");
+      if (!m.bankCode || !m.accountNumber) {
+        throw ApiError.badRequest("VALIDATION_FAILED", "This withdrawal has no bank account on file, so it cannot be paid out. Mark it failed or ask the customer to withdraw again.");
+      }
       await tx.walletTransaction.update({ where: { id: row.id }, data: { meta: { ...m, transfer: { status: "sending", by: actor, at: new Date().toISOString() } } } });
       return row;
     });
-    const m = t.meta as WithdrawalMeta;
+    const m = withdrawalMeta(t.meta);
+    if (!m.bankCode || !m.accountNumber) {
+      throw ApiError.badRequest("VALIDATION_FAILED", "This withdrawal has no bank account on file, so it cannot be paid out. Mark it failed or ask the customer to withdraw again.");
+    }
     let r: TransferResult;
     try {
       r = await paymentProvider.transfer({
@@ -216,7 +228,7 @@ export const walletsService = {
     const t = await prisma.$transaction(async (tx) => {
       const row = await lockTx(tx, txId);
       if (row.kind !== "withdrawal" || row.status !== "pending") throw ApiError.conflict("INVALID_STATE", "Only pending withdrawals can be failed.");
-      const m = row.meta as WithdrawalMeta;
+      const m = withdrawalMeta(row.meta);
       if (m.transfer && !o.fromProvider)
         throw ApiError.conflict("INVALID_STATE", "The bank is still processing this transfer. It is failed automatically if the provider reports a failure.");
       await lockWallet(tx, row.wallet.customerId);

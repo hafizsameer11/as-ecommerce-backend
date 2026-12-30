@@ -5,6 +5,7 @@ export const AVAILABILITY_LABEL = {
   pre_order: "Pre Order",
   limited: "Limited Pieces",
   restocked: "Restocked",
+  out_of_stock: "Out of Stock",
 } as const;
 
 /** Everything a product card / product page needs, in one query. */
@@ -36,7 +37,7 @@ export function toProductCard(p: ProductRow) {
   for (const s of sizes) {
     const qty = p.variants.filter((v) => v.size === s).reduce((n, v) => n + available(v), 0);
     sizeStock[s] = qty;
-    sizeAvailability[s] = qty > 0;
+    sizeAvailability[s] = p.availability !== "out_of_stock" && qty > 0;
   }
   const totalAvailable = p.variants.reduce((n, v) => n + available(v), 0);
   const onSale = !!p.compareAtPrice && p.compareAtPrice > p.price;
@@ -61,7 +62,7 @@ export function toProductCard(p: ProductRow) {
     colors: p.colors.map((c) => ({ name: c.name, hex: c.hex })),
     availability: AVAILABILITY_LABEL[p.availability],
     isConcierge: p.isConcierge,
-    outOfStock: p.availability !== "pre_order" && totalAvailable === 0,
+    outOfStock: p.availability === "out_of_stock" || (p.availability !== "pre_order" && totalAvailable === 0),
     rating: { average: p.ratingAvg, count: p.ratingCount },
     drop: p.drop && p.drop.status !== "ended" ? { id: p.drop.id, releaseAt: p.drop.releaseAt } : null,
   };

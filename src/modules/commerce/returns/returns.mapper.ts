@@ -8,7 +8,8 @@ export const returnInclude = {
   order: {
     select: {
       id: true, number: true, status: true, subtotal: true, discount: true, amountPaid: true, amountRefunded: true,
-      walletApplied: true, placedAt: true, deliveredAt: true, items: true,
+      walletApplied: true, placedAt: true, deliveredAt: true,
+      items: { include: { product: { select: { category: { select: { handle: true } }, subcategory: { select: { handle: true } } } } } },
     },
   },
   customer: { select: { ...customerBrief, phone: true, tier: true } },
@@ -24,6 +25,9 @@ const variantLabel = (i: { color: string | null; size: string | null }) => [i.co
 export function returnLines(r: Pick<ReturnRow, "items" | "order">) {
   return r.items.map((ri) => {
     const oi = r.order.items.find((x) => x.id === ri.orderItemId);
+    const blocked = new Set(["fragrances", "underwear", "swimwear", "personal-care"]);
+    const cat = oi?.product?.category?.handle?.toLowerCase();
+    const sub = oi?.product?.subcategory?.handle?.toLowerCase();
     return {
       orderItemId: ri.orderItemId,
       qty: ri.qty,
@@ -37,6 +41,7 @@ export function returnLines(r: Pick<ReturnRow, "items" | "order">) {
       image: oi?.imageUrl ?? null,
       unitPrice: oi?.unitPrice ?? 0,
       lineTotal: (oi?.unitPrice ?? 0) * ri.qty,
+      finalSale: (!!cat && blocked.has(cat)) || (!!sub && blocked.has(sub)),
     };
   });
 }
@@ -131,6 +136,7 @@ export function toAdminReturnRow(r: ReturnRow) {
     restocked: r.restocked,
     requested: r.createdAt,
     refundedAt: r.refundedAt,
+    finalSale: returnLines(r).some((line) => line.finalSale),
   };
 }
 

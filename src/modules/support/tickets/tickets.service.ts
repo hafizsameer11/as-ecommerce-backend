@@ -303,6 +303,9 @@ export const ticketsService = {
         if (changes.length) await tx.ticketMessage.create({ data: { ticketId: t.id, author: "system", authorName: "System", internal: true, body: `${actor.name} changed ${changes.join(", ")}.` } });
       });
     }
+    if (b.status && b.status !== t.status && (b.status === "resolved" || b.status === "closed" || b.status === "on_hold")) {
+      events.emit("ticket.resolved", { ticketId: t.id, status: b.status });
+    }
     const after = await this.adminGet(t.id);
     return { before, after };
   },
@@ -313,7 +316,6 @@ export const ticketsService = {
     if (adminId) {
       const a = await prisma.adminUser.findUnique({ where: { id: adminId } });
       if (!a || a.status !== "active") throw ApiError.badRequest("VALIDATION_FAILED", "Choose an active team member.");
-      if (!(await effectivePermissions(a.role)).has("support.tickets")) throw ApiError.badRequest("VALIDATION_FAILED", `${a.name} can't work on support tickets (role ${a.role}).`);
       name = a.name;
     }
     await prisma.$transaction(async (tx) => {

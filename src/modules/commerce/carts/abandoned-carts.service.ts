@@ -122,6 +122,9 @@ function refusal(c: AdminCart, channel: ReminderChannel): { status: number; mess
   if (c.customer && (c.customer.deletedAt || c.customer.status === "blocked")) return { status: 409, message: "This customer can't be contacted." };
   if (channel === "push" && !c.customerId) return { status: 400, message: "Push reminders need a signed-in customer. Send an email instead." };
   if (channel === "email" && !recipient(c)) return { status: 400, message: "No email captured for this cart." };
+  if (c.reminderStage > 0 && Date.now() - c.updatedAt.getTime() < 15 * 60_000) {
+    return { status: 409, message: "A reminder was sent recently. Wait 15 minutes before sending another." };
+  }
   return null;
 }
 

@@ -28,6 +28,7 @@ export type DomainEvents = {
   "concierge.quoted": { quoteId: string };
   "ticket.created": { ticketId: string };
   "ticket.replied": { ticketId: string; by: "customer" | "agent" };
+  "ticket.resolved": { ticketId: string; status: "resolved" | "closed" | "on_hold" };
   "wallet.changed": { customerId: string };
   "coupon.minted": { customerId: string; code: string };
   /** payouts sync created a settlement (status scheduled) */

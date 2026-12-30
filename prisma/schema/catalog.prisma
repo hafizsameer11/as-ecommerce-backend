@@ -9,6 +9,7 @@ enum Availability {
   pre_order
   limited
   restocked
+  out_of_stock
 }
 
 model Product {

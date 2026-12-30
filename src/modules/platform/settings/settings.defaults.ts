@@ -221,6 +221,11 @@ export const settingsSchemas = {
     alterationsEnabled: z.boolean(),
     freeAlterationsOver: money,
   }),
+  security: z.object({
+    requireAdmin2fa: z.boolean(),
+    enforceStrongPasswords: z.boolean(),
+    idleSignOut: z.boolean(),
+  }),
 } as const;
 
 export type SettingsGroup = keyof typeof settingsSchemas;
@@ -384,6 +389,7 @@ export const settingsDefaults: { [G in SettingsGroup]: SettingsOf<G> } = {
     alterationsEnabled: true,
     freeAlterationsOver: N(150_000),
   },
+  security: { requireAdmin2fa: false, enforceStrongPasswords: true, idleSignOut: false },
 };
 
 /** Groups readable by anyone (no secrets in here). */

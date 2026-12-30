@@ -4,7 +4,7 @@ import { inviteBody, memberPatch, roleParam, rolePermissionsBody } from "./team.
 
 /** asl-admin /team */
 export const teamAdminRoutes = new ModuleRouter({ surface: "admin", prefix: "/team", tag: "Team", defaultAuth: "admin", defaultPermission: "team.manage" })
-  .get("/members", { summary: "Team members" }, c.list)
+  .get("/members", { summary: "Team members", permission: null }, c.list)
   .post("/members", {
     summary: "Invite a team member",
     body: inviteBody,

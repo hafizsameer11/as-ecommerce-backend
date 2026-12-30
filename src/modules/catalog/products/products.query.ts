@@ -70,7 +70,7 @@ export function smartWhere(rules: SmartRule[]): Prisma.ProductWhereInput {
       case "brand": w = { brand: r.op === "contains" ? { name: { contains: v } } : { OR: [{ handle: v }, { name: v }] } }; break;
       case "availability": {
         const key = AVAILABILITY_KEYS[v.toLowerCase()] ?? v;
-        if (["in_stock", "pre_order", "limited", "restocked"].includes(key)) w = { availability: key as any };
+        if (["in_stock", "pre_order", "limited", "restocked", "out_of_stock"].includes(key)) w = { availability: key as any };
         break;
       }
       case "price": {
@@ -86,5 +86,5 @@ export function smartWhere(rules: SmartRule[]): Prisma.ProductWhereInput {
 
 /** smart rules may use the UI labels ("Restocked") or the enum keys */
 const AVAILABILITY_KEYS: Record<string, string> = {
-  "in stock": "in_stock", "pre order": "pre_order", "pre-order": "pre_order", "limited pieces": "limited", limited: "limited", restocked: "restocked",
+  "in stock": "in_stock", "pre order": "pre_order", "pre-order": "pre_order", "limited pieces": "limited", limited: "limited", restocked: "restocked", "out of stock": "out_of_stock",
 };

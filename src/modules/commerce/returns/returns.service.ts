@@ -391,11 +391,12 @@ export const returnsService = {
     if (amount <= 0 || refundable <= 0) throw ApiError.conflict("INVALID_STATE", "Nothing left to refund on this order.");
     if (amount > refundable) throw ApiError.badRequest("VALIDATION_FAILED", `You can refund up to ${formatNaira(refundable)}.`);
     const now = new Date();
-    await ordersService.refund(r.order.id, { amount, reason: `Return ${r.number}`, to: b.to, restock: false }, actor, {
+    const refundTo = b.to ?? r.refundTo;
+    await ordersService.refund(r.order.id, { amount, reason: `Return ${r.number}`, to: refundTo, restock: false }, actor, {
       inTx: async (tx) => {
         const n = await tx.returnRequest.updateMany({
           where: { id: r.id, status: { in: FROM } },
-          data: { status: "refunded", refundAmount: amount, refundTo: b.to, refundedAt: now, ...(b.note ? { inspectorNote: b.note } : {}) },
+          data: { status: "refunded", refundAmount: amount, refundTo, refundedAt: now, ...(b.note ? { inspectorNote: b.note } : {}) },
         });
         if (!n.count) throw ApiError.conflict("INVALID_STATE", "This return was just updated by someone else. Refresh and try again.");
         for (const l of lines) await tx.orderItem.update({ where: { id: l.orderItemId }, data: { qtyReturned: { increment: l.qty } } });
@@ -404,7 +405,7 @@ export const returnsService = {
           await tx.order.update({ where: { id: r.order.id }, data: { status: "returned" } });
           await ordersService.addEvent(tx, r.order.id, "returned", "Returned", { detail: `Return ${r.number}`, actor });
         }
-        await addEvent(tx, r.id, "refunded", actor, b.note ?? `${formatNaira(amount)} refunded to ${b.to === "wallet" ? "ASL Wallet" : "original payment"}`);
+        await addEvent(tx, r.id, "refunded", actor, b.note ?? `${formatNaira(amount)} refunded to ${refundTo === "wallet" ? "ASL Wallet" : "original payment"}`);
       },
     });
     events.emit("return.updated", { returnId: r.id, status: "refunded" });

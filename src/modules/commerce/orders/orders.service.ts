@@ -29,7 +29,7 @@ const STOCK_REF = (orderId: string) => ({ type: "order", id: orderId });
 
 /** allowed manual moves in admin (cancel / refund have their own actions) */
 const NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  paid: ["processing"],
+  paid: ["processing", "shipped"],
   processing: ["shipped"],
   shipped: ["out_for_delivery", "delivered"],
   out_for_delivery: ["delivered"],
@@ -248,7 +248,7 @@ export const ordersService = {
       open: { status: { in: ["paid", "processing", "shipped", "out_for_delivery"] } },
       unfulfilled: { status: "paid" },
       awaiting_payment: { status: "pending_payment" },
-      processing: { status: "processing" },
+      processing: { status: { in: ["pending_payment", "paid", "processing"] } },
       shipped: { status: { in: ["shipped", "out_for_delivery"] } },
       delivered: { status: "delivered" },
       cancelled: { status: "cancelled" },
@@ -260,12 +260,17 @@ export const ordersService = {
         OR: [
           { number: { contains: q.q } }, { guestEmail: { contains: q.q } },
           { customer: { OR: [{ email: { contains: q.q } }, { firstName: { contains: q.q } }, { lastName: { contains: q.q } }, { phone: { contains: q.q } }] } },
+          { items: { some: { OR: [{ name: { contains: q.q } }, { brand: { contains: q.q } }] } } },
         ],
       });
     if (q.channel) and.push({ channel: q.channel });
     if (q.paymentStatus) and.push({ paymentStatus: q.paymentStatus });
     if (q.customerId) and.push({ customerId: q.customerId });
     if (q.from || q.to) and.push({ placedAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } });
+    if (q.ids) {
+      const ids = q.ids.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 200);
+      if (ids.length) and.push({ OR: [{ id: { in: ids } }, { number: { in: ids } }] });
+    }
     return { AND: and };
   },
 
@@ -283,7 +288,7 @@ export const ordersService = {
     const c = (s: OrderStatus[]) => groups.filter((g) => s.includes(g.status)).reduce((n, g) => n + g._count._all, 0);
     const tabs = {
       all: groups.reduce((n, g) => n + g._count._all, 0), open: c(["paid", "processing", "shipped", "out_for_delivery"]), unfulfilled: c(["paid"]),
-      awaiting_payment: c(["pending_payment"]), processing: c(["processing"]), shipped: c(["shipped", "out_for_delivery"]), delivered: c(["delivered"]),
+      awaiting_payment: c(["pending_payment"]), processing: c(["pending_payment", "paid", "processing"]), shipped: c(["shipped", "out_for_delivery"]), delivered: c(["delivered"]),
       cancelled: c(["cancelled"]), returns: c(["returned", "refunded", "partially_refunded"]),
     };
     const paid30 = revenue._count._all;

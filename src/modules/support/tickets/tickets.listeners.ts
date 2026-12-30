@@ -58,4 +58,19 @@ export function registerTicketListeners() {
         },
       }));
   });
+
+  events.on("ticket.resolved", async ({ ticketId, status }) => {
+    const t = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!t) return;
+    const label = status === "on_hold" ? "on hold" : status;
+    await messaging.email(t.customerEmail, "ticket.reply", {
+      ticketNumber: t.number, subject: t.subject, agent: "ASL ORIGINALS",
+      body: `Your ticket ${t.number} is now ${label}.`, preview: `Ticket ${t.number} is ${label}.`,
+    });
+    if (t.customerId)
+      await notify(t.customerId, {
+        category: "Account", title: status === "on_hold" ? "Ticket on hold" : "Ticket resolved", icon: "LifeBuoy",
+        message: `Your ticket ${t.number} is now ${label}.`, ctaLabel: "View Ticket", ctaLink: `/account/tickets/${t.id}`,
+      });
+  });
 }

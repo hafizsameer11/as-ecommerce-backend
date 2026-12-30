@@ -31,7 +31,10 @@ function statusNote(r: Pick<RequestRow, "status" | "quotes">) {
     case "sourcing": return "Our concierge team is finding the best option for you.";
     case "quoted": return "Your quote is ready. Review and pay to secure the item.";
     case "payment_pending": return "Awaiting payment confirmation to purchase.";
-    case "approved": return q && q.amountPaid < q.total ? "Deposit received. Balance is due before dispatch." : "Item found. We'll purchase once payment is confirmed.";
+    case "approved":
+      if (q && q.amountPaid > 0 && q.amountPaid < q.total) return "Deposit received. Balance is due before dispatch.";
+      if (q && q.amountPaid >= q.total) return "Payment received. We're preparing your order.";
+      return "Your request is approved. Pay the deposit to secure the item.";
     case "ordered": return "Your order has been confirmed. We're preparing it for shipment.";
     case "in_transit": return "Your order is on the way to you.";
     case "delivered": return "Delivered. Enjoy!";
@@ -156,6 +159,7 @@ export function toAdminRow(r: RequestRow, names: Names, cfg: SettingsOf<"concier
     image: r.images[0]?.url ?? null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
+    timeline: r.timeline.map((t) => ({ id: t.id, kind: t.kind, text: t.text, by: t.by, internal: t.internal, at: t.createdAt })),
   };
 }
 

@@ -24,6 +24,7 @@ export const paymentsAdminRoutes = new ModuleRouter({ surface: "admin", prefix: 
     query: pageQuery.extend({
       status: z.enum(["pending", "succeeded", "failed", "abandoned", "refunded", "partially_refunded"]).optional(),
       purpose: z.enum(["order", "order_balance", "reservation_deposit", "wallet_topup", "concierge", "draft_order", "card_authorization"]).optional(),
+      q: z.string().trim().max(120).optional(),
     }),
   }, c.adminList)
   .post("/refunds/:id/retry", {

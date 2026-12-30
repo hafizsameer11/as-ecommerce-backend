@@ -19,6 +19,8 @@ export const adminOrderQuery = pageQuery.extend({
   customerId: z.string().max(64).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
+  /** comma-separated order ids or numbers for a selected-row export */
+  ids: z.string().max(8000).optional(),
 });
 export const statusBody = z.object({ status, note: z.string().max(300).optional() });
 export const bulkBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(200), status });
